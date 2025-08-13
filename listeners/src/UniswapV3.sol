@@ -2,7 +2,6 @@
 pragma solidity ^0.8.13;
 
 import "sim-idx-generated/Generated.sol";
-import "./types/DexTrades.sol";
 import "./utils/ERC20Metadata.sol";
 import "./DexUtils.sol";
 import "./interfaces/Uniswap/UniswapInterfaces.sol";
@@ -42,6 +41,7 @@ contract UniswapV3Listener is
         (address token0, address token1, ) = DexUtils.getUniswapV3PoolMetadata(
             ctx.txn.call.callee()
         );
+
         (
             string memory token0Name,
             string memory token0Symbol,
@@ -53,72 +53,53 @@ contract UniswapV3Listener is
             uint256 token1Decimals
         ) = getMetadata(token1);
 
-        DexTradeData memory trade;
+        string memory dex = "";
         address factory = IUniswapV3Pool(ctx.txn.call.callee()).factory();
         if (factory == DexUtils.getUniswapV3Factory()) {
-            trade.dex = "UniswapV3";
+            dex = "UniswapV3";
         }
 
-        if (inputs.zeroForOne) {
-            trade.fromToken = token0;
-            trade.fromTokenAmt = outputs.amount0 < 0
-                ? uint256(-outputs.amount0)
-                : uint256(outputs.amount0);
-            trade.fromTokenName = token0Name;
-            trade.fromTokenSymbol = token0Symbol;
-            trade.fromTokenDecimals = uint8(token0Decimals);
-            trade.toToken = token1;
-            trade.toTokenAmt = outputs.amount1 < 0
-                ? uint256(-outputs.amount1)
-                : uint256(outputs.amount1);
-            trade.toTokenName = token1Name;
-            trade.toTokenSymbol = token1Symbol;
-            trade.toTokenDecimals = uint8(token1Decimals);
-        } else {
-            trade.fromToken = token1;
-            trade.fromTokenAmt = outputs.amount1 < 0
-                ? uint256(-outputs.amount1)
-                : uint256(outputs.amount1);
-            trade.fromTokenName = token1Name;
-            trade.fromTokenSymbol = token1Symbol;
-            trade.fromTokenDecimals = uint8(token1Decimals);
-            trade.toToken = token0;
-            trade.toTokenAmt = outputs.amount0 < 0
-                ? uint256(-outputs.amount0)
-                : uint256(outputs.amount0);
-            trade.toTokenName = token0Name;
-            trade.toTokenSymbol = token0Symbol;
-            trade.toTokenDecimals = uint8(token0Decimals);
-        }
+        bool zeroForOne = inputs.zeroForOne;
 
-        trade.chainId = uint64(block.chainid);
-        trade.blockNumber = uint64(block.number);
-        trade.blockTimestamp = uint64(block.timestamp);
-        trade.transactionHash = ctx.txn.hash();
-        trade.txnOriginator = tx.origin;
-        trade.recipient = inputs.recipient;
-        trade.liquidityPool = ctx.txn.call.callee();
-
-        emit DexTrade(trade);
         emit UniswapV3Swap(
-            trade.chainId,
-            trade.transactionHash,
-            uint64(trade.blockNumber), // ép kiểu
-            uint64(trade.blockTimestamp), // ép kiểu
-            trade.txnOriginator,
-            trade.liquidityPool,
-            trade.recipient,
-            trade.dex,
-            trade.fromToken,
-            trade.fromTokenAmt,
-            trade.fromTokenName,
-            trade.fromTokenSymbol,
-            trade.fromTokenDecimals,
-            trade.toToken,
-            trade.toTokenAmt,
-            trade.toTokenName,
-            trade.toTokenSymbol,
-            trade.toTokenDecimals
+            uint64(block.chainid),
+            ctx.txn.hash(),
+            uint64(block.number),
+            uint64(block.timestamp),
+            tx.origin,
+            ctx.txn.call.callee(),
+            inputs.recipient,
+            dex,
+            zeroForOne ? token0 : token1,
+            zeroForOne
+                ? (
+                    outputs.amount0 < 0
+                        ? uint256(-outputs.amount0)
+                        : uint256(outputs.amount0)
+                )
+                : (
+                    outputs.amount1 < 0
+                        ? uint256(-outputs.amount1)
+                        : uint256(outputs.amount1)
+                ),
+            zeroForOne ? token0Name : token1Name,
+            zeroForOne ? token0Symbol : token1Symbol,
+            uint8(zeroForOne ? token0Decimals : token1Decimals),
+            zeroForOne ? token1 : token0,
+            zeroForOne
+                ? (
+                    outputs.amount1 < 0
+                        ? uint256(-outputs.amount1)
+                        : uint256(outputs.amount1)
+                )
+                : (
+                    outputs.amount0 < 0
+                        ? uint256(-outputs.amount0)
+                        : uint256(outputs.amount0)
+                ),
+            zeroForOne ? token1Name : token0Name,
+            zeroForOne ? token1Symbol : token0Symbol,
+            uint8(zeroForOne ? token1Decimals : token0Decimals)
         );
     }
 }

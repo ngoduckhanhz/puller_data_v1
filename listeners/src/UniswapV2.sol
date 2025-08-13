@@ -41,6 +41,7 @@ contract UniswapV2Listener is
         (address token0, address token1) = DexUtils.getUniswapV2PairMetadata(
             ctx.txn.call.callee()
         );
+
         (
             string memory token0Name,
             string memory token0Symbol,
@@ -52,65 +53,33 @@ contract UniswapV2Listener is
             uint256 token1Decimals
         ) = getMetadata(token1);
 
-        DexTradeData memory trade;
         address factory = IUniswapV2Pair(ctx.txn.call.callee()).factory();
+        string memory dex = "";
         if (factory == DexUtils.getUniswapV2Factory()) {
-            trade.dex = "UniswapV2";
+            dex = "UniswapV2";
         }
 
-        bool zfo = (inputs.amount0In > 0);
-        if (zfo) {
-            trade.fromToken = token0;
-            trade.fromTokenAmt = inputs.amount0In;
-            trade.fromTokenName = token0Name;
-            trade.fromTokenSymbol = token0Symbol;
-            trade.fromTokenDecimals = uint8(token0Decimals);
-            trade.toToken = token1;
-            trade.toTokenAmt = inputs.amount1Out;
-            trade.toTokenName = token1Name;
-            trade.toTokenSymbol = token1Symbol;
-            trade.toTokenDecimals = uint8(token1Decimals);
-        } else {
-            trade.fromToken = token1;
-            trade.fromTokenAmt = inputs.amount1In;
-            trade.fromTokenName = token1Name;
-            trade.fromTokenSymbol = token1Symbol;
-            trade.fromTokenDecimals = uint8(token1Decimals);
-            trade.toToken = token0;
-            trade.toTokenAmt = inputs.amount0Out;
-            trade.toTokenName = token0Name;
-            trade.toTokenSymbol = token0Symbol;
-            trade.toTokenDecimals = uint8(token0Decimals);
-        }
+        bool token0Sold = inputs.amount0In > 0;
 
-        trade.chainId = uint64(block.chainid);
-        trade.blockNumber = uint64(block.number);
-        trade.blockTimestamp = uint64(block.timestamp);
-        trade.transactionHash = ctx.txn.hash();
-        trade.txnOriginator = tx.origin;
-        trade.recipient = inputs.to;
-        trade.liquidityPool = ctx.txn.call.callee();
-
-        emit DexTrade(trade);
         emit UniswapV2Swap(
-            trade.chainId,
-            trade.transactionHash,
-            uint64(trade.blockNumber), // ép kiểu
-            uint64(trade.blockTimestamp), // ép kiểu
-            trade.txnOriginator,
-            trade.liquidityPool,
-            trade.recipient,
-            trade.dex,
-            trade.fromToken,
-            trade.fromTokenAmt,
-            trade.fromTokenName,
-            trade.fromTokenSymbol,
-            trade.fromTokenDecimals,
-            trade.toToken,
-            trade.toTokenAmt,
-            trade.toTokenName,
-            trade.toTokenSymbol,
-            trade.toTokenDecimals
+            uint64(block.chainid),
+            ctx.txn.hash(),
+            uint64(block.number),
+            uint64(block.timestamp),
+            tx.origin,
+            ctx.txn.call.callee(),
+            inputs.to,
+            dex,
+            token0Sold ? token0 : token1,
+            token0Sold ? inputs.amount0In : inputs.amount1In,
+            token0Sold ? token0Name : token1Name,
+            token0Sold ? token0Symbol : token1Symbol,
+            uint8(token0Sold ? token0Decimals : token1Decimals),
+            token0Sold ? token1 : token0,
+            token0Sold ? inputs.amount1Out : inputs.amount0Out,
+            token0Sold ? token1Name : token0Name,
+            token0Sold ? token1Symbol : token0Symbol,
+            uint8(token0Sold ? token1Decimals : token0Decimals)
         );
     }
 }

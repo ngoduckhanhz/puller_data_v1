@@ -1,2 +1,3 @@
+# sim.toml
 [app]
-name = "sim_puller_test"
+name = "sim-test-$(date +%s)"  # Tên unique với timestamp
